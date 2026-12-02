@@ -456,6 +456,9 @@ These rules must sit **above** the `/*` → `/index.html` SPA rule. With them in
   also registered as an **Authorized redirect URI** on the Google OAuth client), and
   `PUBLIC_BASE_URL` matches it. The handshake and session cookies are then first-party.
 - `CORS_ORIGIN` still lists the console origin for any direct cross-origin clients.
+- `TRUST_PROXY=3` on the Backend: Cloudflare, Render's edge and the static-site rewrite each
+  append a hop, so three trusted proxies are what make `req.ip` — and therefore the per-client
+  rate limiter and audit log — see the real visitor instead of an internal Render address.
 
 **Applying schema changes.** The Backend runs the migrations in `sql/` on startup, so schema
 updates ship with a normal deploy.
