@@ -40,14 +40,9 @@ function buildAuthHeaders(auth) {
  * @returns {Promise<any>} parsed JSON body
  */
 export async function request(path, { method = "GET", body, auth } = {}) {
-  const url = `${env.apiBaseUrl}${path}`;
-  if (!env.apiBaseUrl) {
-    throw new ApiError(
-      0,
-      "not_configured",
-      "VITE_API_BASE_URL is not set for this deployment.",
-    );
-  }
+  // Same-origin when VITE_API_BASE_URL is empty (production forwards /api,
+  // /auth and /health to the Backend); otherwise the configured absolute URL.
+  const url = env.apiUrl(path);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), env.requestTimeoutMs);
 
@@ -96,7 +91,7 @@ export async function request(path, { method = "GET", body, auth } = {}) {
     throw new ApiError(
       0,
       "network_error",
-      "Cannot reach the backend. Make sure it is running and VITE_API_BASE_URL is correct.",
+      "Cannot reach the backend. Check your connection and try again.",
     );
   } finally {
     clearTimeout(timer);

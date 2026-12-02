@@ -21,8 +21,30 @@ const toPositiveInt = (value, fallback) => {
   return parsed > 0 ? parsed : fallback;
 };
 
+/**
+ * Origin of the Backend BFF. Empty means "same origin": the browser calls the
+ * paths the site itself was served from. Production relies on that (the host
+ * forwards /api, /auth and /health to the Backend) so the sign-in cookie stays
+ * first-party — Safari and Firefox drop third-party cookies, which silently
+ * breaks sign-in when the console and the API live on different registrable
+ * domains.
+ */
+const apiBaseUrl = trimTrailingSlash(raw.VITE_API_BASE_URL);
+
+/**
+ * Absolute URL for a Backend path, or a same-origin path when no base is set.
+ * @param {string} path endpoint path, e.g. "/api/chat"
+ * @returns {string}
+ */
+export function apiUrl(path) {
+  const normalized = String(path ?? "");
+  if (!apiBaseUrl) return normalized.startsWith("/") ? normalized : `/${normalized}`;
+  return `${apiBaseUrl}${normalized.startsWith("/") ? normalized : `/${normalized}`}`;
+}
+
 export const env = {
-  apiBaseUrl: trimTrailingSlash(raw.VITE_API_BASE_URL),
+  apiBaseUrl,
+  apiUrl,
   chatPath: raw.VITE_CHAT_PATH || "/api/chat",
   // Readiness endpoint: the Backend is up AND can reach the AI gateway.
   readyPath: raw.VITE_READY_PATH || "/health/ready",

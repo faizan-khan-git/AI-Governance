@@ -81,7 +81,7 @@ All settings come from `.env` (template: `.env.example`); nothing is hardcoded.
 
 | Variable                    | `.env.example`          | Description                                                |
 | --------------------------- | ----------------------- | ---------------------------------------------------------- |
-| `VITE_API_BASE_URL`         | `http://localhost:8080` | Backend BFF base URL (not the LiteLLM gateway)             |
+| `VITE_API_BASE_URL`         | `http://localhost:8080` | Backend BFF base URL. Leave **empty** to call the Backend on the page's own origin — required in production, where the host forwards `/api/*`, `/auth/*` and `/health*` to the Backend so the sign-in cookie stays first-party |
 | `VITE_CHAT_PATH`            | `/api/chat`             | Chat endpoint                                              |
 | `VITE_READY_PATH`           | `/health/ready`         | Readiness endpoint that drives the header badge            |
 | `VITE_DEFAULT_MODEL`        | `gemini-flash`          | Model preselected in the UI                                |

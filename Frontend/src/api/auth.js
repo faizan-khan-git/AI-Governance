@@ -8,8 +8,8 @@ import env from "../config/env.js";
  * so these calls carry no token: the browser includes the cookie automatically.
  */
 
-/** Origin of the Backend, used to build the sign-in redirect URL. */
-const backendOrigin = () => env.apiBaseUrl;
+/** Absolute (or same-origin) URL of the Backend's sign-in entry point. */
+const signInUrl = () => env.apiUrl("/auth/google");
 
 /**
  * Ask the Backend who the current session belongs to.
@@ -35,7 +35,7 @@ export async function getSession() {
  * and Google must be able to show its own account chooser.
  */
 export function startSignIn() {
-  window.location.assign(`${backendOrigin()}/auth/google`);
+  window.location.assign(signInUrl());
 }
 
 /**

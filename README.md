@@ -434,6 +434,29 @@ curl -s -H "Authorization: Bearer $LLM_GUARD_API_KEY" https://ai-governance-llm-
 (`2c-4g`); on 2 GB it is OOM-killed while loading. The analyzer needs >= 2 GB (`standard`).
 The anonymizer and the BFF fit on small instances.
 
+**Same-origin API routing (required for sign-in).** `onrender.com` is a public suffix, so the
+console and the BFF are *different sites* even though both live under `*.onrender.com`.
+Safari and Firefox block third-party cookies, so a session cookie set by the BFF is never sent
+when the console calls it cross-site — sign-in silently fails in Safari while working in Chrome.
+The console therefore talks to the BFF through its **own origin**, and the static site forwards
+those paths to the Backend (Static Site → **Redirects/Rewrites**):
+
+| Source | Destination | Action |
+| ------ | ----------- | ------ |
+| `/auth/*` | `https://ai-governance-backend-995m.onrender.com/auth/*` | Rewrite |
+| `/api/*` | `https://ai-governance-backend-995m.onrender.com/api/*` | Rewrite |
+| `/health` | `https://ai-governance-backend-995m.onrender.com/health` | Rewrite |
+| `/health/*` | `https://ai-governance-backend-995m.onrender.com/health/*` | Rewrite |
+
+These rules must sit **above** the `/*` → `/index.html` SPA rule. With them in place:
+
+- The frontend sets `VITE_API_BASE_URL` to **empty** so every call stays on the page's origin.
+- The Backend points its OAuth callback at the console origin
+  (`GOOGLE_REDIRECT_URI=https://ai-governance-frontend-308e.onrender.com/auth/google/callback`,
+  also registered as an **Authorized redirect URI** on the Google OAuth client), and
+  `PUBLIC_BASE_URL` matches it. The handshake and session cookies are then first-party.
+- `CORS_ORIGIN` still lists the console origin for any direct cross-origin clients.
+
 **Applying schema changes.** The Backend runs the migrations in `sql/` on startup, so schema
 updates ship with a normal deploy.
 
