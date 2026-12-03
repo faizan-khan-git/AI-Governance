@@ -322,6 +322,11 @@ export async function googleCallback(req, res, next) {
     } catch (error) {
       // Never leave a challenge behind that the person cannot complete.
       await cancelChallenge(token);
+      logger.error("Sign-in email could not be delivered", {
+        endUser: outcome.user.end_user,
+        message: error.message,
+      });
+      clearOauthCookie(res);
       await recordDenial({
         email: claims.email,
         subject: claims.sub,
@@ -329,11 +334,7 @@ export async function googleCallback(req, res, next) {
         userAgent: req.get("user-agent"),
         ip: req.ip,
       });
-      logger.error("Sign-in email could not be delivered", {
-        endUser: outcome.user.end_user,
-        message: error.message,
-      });
-      return fail("email_delivery_failed", 502);
+      return res.redirect(`${appUrl}/?auth=denied&reason=email_delivery_failed`);
     }
 
     setOtpCookie(res, token, expiresAt);
