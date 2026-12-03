@@ -54,18 +54,22 @@ export async function findUser({ googleSubject, email }) {
 }
 
 /**
- * Decide whether a verified Google identity may use the console.
+ * Decide whether a verified Google identity may use the console, without
+ * writing anything.
+ *
+ * Sign-in now has a second step (the emailed code), so the invite must not be
+ * claimed before that step succeeds. This is the read-only half; activation
+ * happens in `activateSignIn` once the code is verified.
  *
  * - No row                      -> denied (not invited)
  * - Row with another subject    -> denied (invite already claimed by someone else)
  * - status suspended / removed  -> denied
- * - invited                     -> activated, subject bound, counted as a sign-in
- * - active                      -> sign-in recorded
+ * - invited / active            -> allowed, pending the code
  *
  * @param {{ subject: string, email: string, name?: string }} identity verified claims
  * @returns {Promise<{ allowed: boolean, reason?: string, user?: object }>}
  */
-export async function authoriseSignIn({ subject, email, name }) {
+export async function checkSignInEligibility({ subject, email }) {
   if (!subject || !email) {
     return { allowed: false, reason: "missing_identity" };
   }
@@ -88,7 +92,30 @@ export async function authoriseSignIn({ subject, email, name }) {
     return { allowed: false, reason: `account_${user.status}` };
   }
 
-  const wasInvited = !user.google_subject || user.status === "invited";
+  return { allowed: true, user };
+}
+
+/**
+ * Activate a user after every authentication step has passed: bind the Google
+ * subject on first sign-in, mark the account active and record the sign-in.
+ *
+ * The UPDATE is conditional on the account still being usable and, when a
+ * subject is already bound, on it being the same subject — so a suspension or a
+ * concurrent takeover between the check and here cannot slip through.
+ *
+ * @param {{ userId: string, subject: string, name?: string }} params
+ * @returns {Promise<object|null>} the updated users row, or null if refused
+ */
+export async function activateSignIn({ userId, subject, name }) {
+  if (!userId || !subject) return null;
+
+  const previous = await query(
+    `SELECT status, google_subject FROM ai_registry.users WHERE id = $1`,
+    [userId],
+  );
+  if (previous.rowCount === 0) return null;
+  const wasInvited =
+    !previous.rows[0].google_subject || previous.rows[0].status === "invited";
 
   const updated = await query(
     `UPDATE ai_registry.users
@@ -101,9 +128,12 @@ export async function authoriseSignIn({ subject, email, name }) {
             sign_in_count   = sign_in_count + 1,
             updated_at      = NOW()
       WHERE id = $1
+        AND status IN ('invited','active')
+        AND (google_subject IS NULL OR google_subject = $2)
       RETURNING *`,
-    [user.id, subject, name ?? ""],
+    [userId, subject, name ?? ""],
   );
+  if (updated.rowCount === 0) return null;
 
   const row = updated.rows[0];
 
@@ -131,6 +161,33 @@ export async function authoriseSignIn({ subject, email, name }) {
 
   if (wasInvited) {
     logger.info("Invited user activated on first sign-in", { endUser: row.end_user, role: row.role });
+  }
+
+  return row;
+}
+
+/**
+ * Decide whether a verified Google identity may use the console and, when it
+ * may, activate it in one step.
+ *
+ * Used by the single-step path (OTP disabled) and by existing callers/tests.
+ * The email-code flow calls `checkSignInEligibility` first and `activateSignIn`
+ * only after the code matches.
+ *
+ * @param {{ subject: string, email: string, name?: string }} identity verified claims
+ * @returns {Promise<{ allowed: boolean, reason?: string, user?: object }>}
+ */
+export async function authoriseSignIn({ subject, email, name }) {
+  const outcome = await checkSignInEligibility({ subject, email });
+  if (!outcome.allowed) return outcome;
+
+  const row = await activateSignIn({
+    userId: outcome.user.id,
+    subject,
+    name,
+  });
+  if (!row) {
+    return { allowed: false, reason: "identity_mismatch" };
   }
 
   return { allowed: true, user: row };
@@ -291,6 +348,8 @@ export async function countActiveAdmins() {
 export default {
   endUserIdForSubject,
   findUser,
+  checkSignInEligibility,
+  activateSignIn,
   authoriseSignIn,
   createSession,
   resolveSession,

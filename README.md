@@ -83,6 +83,31 @@ node scripts/issue-jwt.mjs --role admin --sub admin@governance.local
 
 ---
 
+## Sign-in (invite-only + emailed code)
+
+Access is granted by an administrator; there is no self-service sign-up. Sign-in
+has two steps:
+
+1. **Google** proves the account (`/auth/google`). The verified identity is
+   matched against `ai_registry.users` — not invited, suspended or removed
+   accounts are refused here.
+2. **Emailed code** proves the person can read the mailbox on that invitation.
+   The Backend sends a 6-digit code to the registered address and creates the
+   session only when it is entered correctly (`/auth/otp/verify`).
+
+Nothing is written to the account before step 2 passes, so an interrupted
+sign-in can never claim an invitation. Codes are stored only as an HMAC, work
+once, expire after 10 minutes, lock after 5 wrong attempts and can be resent
+three times per attempt (60-second cooldown). Every rejected attempt is visible
+to administrators under **Activity**.
+
+Configure delivery with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and
+`MAIL_FROM` (see [Backend/.env.example](./Backend/.env.example)). Production
+refuses to start without them; development prints the code in the backend log.
+`OTP_ENABLED=false` is the emergency switch back to single-step sign-in.
+
+---
+
 ## AI Governance Admin Portal (`/admin`)
 
 The platform includes a dedicated, dark glassmorphism administrator portal designed for governance, risk, and compliance (GRC) teams:

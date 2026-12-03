@@ -52,7 +52,55 @@ export async function signOut() {
  */
 export async function getAuthConfig() {
   const res = await request("/auth/config", { method: "GET" });
-  return res?.data ?? { google: false, signInUrl: "/auth/google" };
+  return res?.data ?? { google: false, signInUrl: "/auth/google", emailCode: false };
 }
 
-export default { getSession, startSignIn, signOut, getAuthConfig };
+/**
+ * What email challenge is pending for this browser?
+ * Returns `{ pending: false }` when there is nothing to verify.
+ *
+ * @returns {Promise<{ pending: boolean, email?: string, expiresAt?: string,
+ *   resendAvailableInSeconds?: number, resendable?: boolean, attemptsRemaining?: number }>}
+ */
+export async function getOtpStatus() {
+  const res = await request("/auth/otp", { method: "GET" });
+  return res?.data ?? { pending: false };
+}
+
+/**
+ * Submit the emailed code. On success the Backend sets the session cookie.
+ * @param {string} code 6 digits
+ * @returns {Promise<{ authenticated: boolean, user?: object }>}
+ */
+export async function verifyOtp(code) {
+  const res = await request("/auth/otp/verify", {
+    method: "POST",
+    body: { code },
+  });
+  return res?.data ?? { authenticated: false };
+}
+
+/**
+ * Ask for a replacement code for the same sign-in attempt.
+ * @returns {Promise<{ sent: boolean, expiresAt: string, resendAvailableInSeconds: number }>}
+ */
+export async function resendOtp() {
+  const res = await request("/auth/otp/resend", { method: "POST" });
+  return res?.data ?? { sent: false };
+}
+
+/** Abandon the pending attempt so no code can be used. */
+export async function cancelOtp() {
+  await request("/auth/otp/cancel", { method: "POST" });
+}
+
+export default {
+  getSession,
+  startSignIn,
+  signOut,
+  getAuthConfig,
+  getOtpStatus,
+  verifyOtp,
+  resendOtp,
+  cancelOtp,
+};

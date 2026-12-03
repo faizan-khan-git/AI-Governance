@@ -6,17 +6,21 @@ import {
   purgeExpiredSessions,
   purgeExpiredTranscripts,
 } from "./services/transcript.service.js";
+import { purgeExpiredChallenges } from "./services/otp.service.js";
+import { mailTransport, verifyMailTransport } from "./services/mailer.js";
 
 /**
- * Housekeeping: enforce the transcript retention window and drop stale sessions.
- * Runs once shortly after boot and then every 6 hours. Failures are logged and
- * ignored: retention is important but must never take the service down.
+ * Housekeeping: enforce the transcript retention window and drop stale sessions
+ * and expired sign-in codes. Runs once shortly after boot and then every 6
+ * hours. Failures are logged and ignored: retention is important but must never
+ * take the service down.
  */
 function startHousekeeping() {
   const run = async () => {
     try {
       await purgeExpiredSessions();
       await purgeExpiredTranscripts();
+      await purgeExpiredChallenges();
     } catch (error) {
       logger.warn("Housekeeping failed", { message: error.message });
     }
@@ -63,11 +67,30 @@ function start() {
       litellmBaseUrl: config.litellm.baseUrl,
       defaultModel: config.defaults.model,
       googleSignIn: isGoogleConfigured(),
+      emailCodeStep: config.identity.otp.enabled,
+      mailTransport: mailTransport(),
       bootstrapAdmins: config.identity.bootstrapAdmins.length,
       storeTranscripts: config.identity.storeTranscripts,
       transcriptRetentionDays: config.identity.transcriptRetentionDays,
     });
     startHousekeeping();
+
+    // Confirm the mail credentials without blocking startup; a broken mail
+    // server is logged loudly because it blocks every sign-in attempt.
+    if (config.identity.otp.enabled) {
+      verifyMailTransport().then((result) => {
+        if (result.ok) {
+          logger.info("Sign-in email transport ready", {
+            transport: result.transport,
+          });
+        } else {
+          logger.error("Sign-in email transport is NOT working", {
+            transport: result.transport,
+            message: result.error,
+          });
+        }
+      });
+    }
   });
 
   const shutdown = (signal) => {

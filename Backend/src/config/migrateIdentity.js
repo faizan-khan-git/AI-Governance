@@ -62,6 +62,34 @@ CREATE TABLE IF NOT EXISTS ai_registry.sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_user    ON ai_registry.sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expires ON ai_registry.sessions (expires_at);
 
+-- ── Login challenges: the emailed second step ──────────────────────────────
+-- One row per Google sign-in that still owes an email code. Nothing is granted
+-- from this table directly: the user is activated only after the code matches,
+-- so an interrupted sign-in can never claim an invitation.
+CREATE TABLE IF NOT EXISTS ai_registry.login_challenges (
+  id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- SHA-256 of the opaque browser token; the raw token lives only in a cookie.
+  token_hash     CHAR(64) NOT NULL UNIQUE,
+  user_id        UUID NOT NULL REFERENCES ai_registry.users(id) ON DELETE CASCADE,
+  -- HMAC of the 6-digit code: a database read cannot reveal a usable code.
+  code_hash      CHAR(64) NOT NULL,
+  -- Identity proven by Google, held until the code is accepted.
+  google_subject VARCHAR(255) NOT NULL,
+  email          VARCHAR(255) NOT NULL,
+  display_name   VARCHAR(255),
+  user_agent     VARCHAR(400),
+  ip_address     VARCHAR(60),
+  attempts       SMALLINT NOT NULL DEFAULT 0,
+  resend_count   SMALLINT NOT NULL DEFAULT 0,
+  last_sent_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at     TIMESTAMPTZ NOT NULL,
+  consumed_at    TIMESTAMPTZ,
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_login_challenges_user    ON ai_registry.login_challenges (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_login_challenges_expires ON ai_registry.login_challenges (expires_at);
+
 -- ── Admin action log: who changed what, and who looked at what ──────────────
 CREATE TABLE IF NOT EXISTS ai_registry.admin_actions (
   id             BIGSERIAL PRIMARY KEY,

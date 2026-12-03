@@ -115,5 +115,64 @@ export function inspectConfig(cfg, env = {}) {
     );
   }
 
+  // ── Email second step ─────────────────────────────────────────────────────
+  // Production must be able to deliver the code: without a working mail
+  // transport nobody can finish signing in, so it is a hard error rather than
+  // a warning. Development may fall back to printing the code in the log.
+  const otp = cfg.identity?.otp;
+  const mail = cfg.mail;
+  if (otp?.enabled) {
+    const smtpProblem = !mail?.host
+      ? "SMTP_HOST is not set"
+      : !mail?.user
+        ? "SMTP_USER is not set"
+        : !mail?.pass
+          ? "SMTP_PASS is not set"
+          : !mail?.from
+            ? "MAIL_FROM is not set"
+            : "";
+
+    if (production) {
+      if (mail?.transport !== "smtp") {
+        errors.push(
+          'MAIL_TRANSPORT must be "smtp" in production; the console transport ' +
+            "prints sign-in codes into the service log.",
+        );
+      } else if (smtpProblem) {
+        errors.push(
+          `Sign-in email is not configured (${smtpProblem}). ` +
+            "Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS and MAIL_FROM, " +
+            "or set OTP_ENABLED=false to run single-step Google sign-in.",
+        );
+      }
+    } else if (mail?.transport === "smtp" && smtpProblem) {
+      warnings.push(
+        `Sign-in email is not configured (${smtpProblem}); codes will be ` +
+          "printed in the backend log instead of being delivered.",
+      );
+    }
+
+    if (!otp.secret || otp.secret.length < MIN_JWT_SECRET_LENGTH) {
+      const message =
+        "AUTH_OTP_SECRET (or AUTH_JWT_SECRET) must be at least " +
+        `${MIN_JWT_SECRET_LENGTH} characters so stored sign-in codes cannot be ` +
+        "reversed from the database.";
+      if (production) errors.push(message);
+      else warnings.push(message);
+    }
+
+    if (otp.maxAttempts < 1 || otp.ttlMinutes < 1) {
+      errors.push("OTP_MAX_ATTEMPTS and OTP_TTL_MINUTES must be at least 1.");
+    }
+    if (otp.maxResends < 0 || otp.maxPerHour < 1) {
+      errors.push("Check OTP_MAX_RESENDS / OTP_MAX_PER_HOUR.");
+    }
+  } else if (production) {
+    warnings.push(
+      "OTP_ENABLED=false: sign-in is single-step again. Turn it back on to " +
+        "require the email code.",
+    );
+  }
+
   return { errors, warnings };
 }

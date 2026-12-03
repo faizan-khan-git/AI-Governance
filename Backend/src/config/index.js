@@ -8,6 +8,7 @@ import {
   parseApiKeyMap,
   parseList,
   parseTrustProxy,
+  toBool,
   toFloat,
   toInt,
   toPositiveInt,
@@ -48,6 +49,20 @@ const apiKeyMap = parseApiKeyMap(process.env.RBAC_API_KEYS);
 const corsOrigins = parseList(process.env.CORS_ORIGIN);
 const jwtSecret =
   process.env.AUTH_JWT_SECRET ?? process.env.LITELLM_JWT_SECRET ?? "";
+
+/**
+ * Secret that keys the hashes protecting one-time sign-in codes and their
+ * handshake tokens. Falls back to the session-signing secret so a deployment
+ * never silently stores codes under an empty key.
+ */
+const otpSecret =
+  (process.env.AUTH_OTP_SECRET ?? "").trim() ||
+  jwtSecret ||
+  (process.env.AUTH_END_USER_KEY ?? "").trim();
+
+const smtpPort = toInt(process.env.SMTP_PORT, 587);
+const mailFrom =
+  (process.env.MAIL_FROM ?? "").trim() || (process.env.SMTP_USER ?? "").trim();
 
 const config = {
   env: process.env.NODE_ENV ?? "development",
@@ -145,6 +160,39 @@ const config = {
       String(process.env.STORE_TRANSCRIPTS ?? "true").toLowerCase() !== "false",
     /** Short-lived CSRF state cookie lifetime. */
     oauthStateTtlSeconds: 600,
+
+    /**
+     * Email second step. Access is still decided by the admin's invitation;
+     * this proves the person can read the registered mailbox before a session
+     * is created. Codes are stored only as keyed hashes.
+     */
+    otp: {
+      /** Emergency switch. `false` restores single-step Google sign-in. */
+      enabled: String(process.env.OTP_ENABLED ?? "true").toLowerCase() !== "false",
+      ttlMinutes: toPositiveInt(process.env.OTP_TTL_MINUTES, 10),
+      maxAttempts: toPositiveInt(process.env.OTP_MAX_ATTEMPTS, 5),
+      resendCooldownSeconds: toPositiveInt(process.env.OTP_RESEND_COOLDOWN_SECONDS, 60),
+      maxResends: toInt(process.env.OTP_MAX_RESENDS, 3),
+      maxPerHour: toPositiveInt(process.env.OTP_MAX_PER_HOUR, 5),
+      secret: otpSecret,
+    },
+  },
+
+  // ── Outbound sign-in email ─────────────────────────────────────────────────
+  // smtp  -> real delivery through the configured mail server
+  // console -> prints the code in the backend log (development only)
+  mail: {
+    transport: (
+      (process.env.MAIL_TRANSPORT ?? "").trim() || "smtp"
+    ).toLowerCase(),
+    host: (process.env.SMTP_HOST ?? "").trim(),
+    port: smtpPort,
+    // Port 465 speaks TLS from the first byte; 587 upgrades with STARTTLS.
+    secure: toBool(process.env.SMTP_SECURE) || smtpPort === 465,
+    user: (process.env.SMTP_USER ?? "").trim(),
+    pass: process.env.SMTP_PASS ?? "",
+    from: mailFrom,
+    fromName: (process.env.MAIL_FROM_NAME ?? "").trim() || "AI Governance",
   },
 };
 

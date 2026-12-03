@@ -109,6 +109,120 @@
   color: var(--text-muted);
 }
 
+.noticeStrong {
+  margin: 0 0 18px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  color: #dff7f2;
+  background: rgba(79, 227, 209, 0.12);
+  border: 1px solid rgba(79, 227, 209, 0.34);
+}
+
+.otpForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.otpTarget {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #cfd5ff;
+  background: rgba(124, 140, 255, 0.12);
+  border: 1px solid rgba(124, 140, 255, 0.3);
+}
+
+.otpTarget svg {
+  flex: none;
+}
+
+.otpTarget strong {
+  color: #ffffff;
+  word-break: break-all;
+}
+
+.otpLabel {
+  font-size: 11.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.otpInput {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 8, 20, 0.72);
+  color: #ffffff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 28px;
+  letter-spacing: 0.42em;
+  text-align: center;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.otpInput::placeholder {
+  color: rgba(214, 220, 255, 0.24);
+  letter-spacing: 0.42em;
+}
+
+.otpInput:focus {
+  border-color: rgba(79, 227, 209, 0.75);
+  box-shadow: 0 0 0 3px rgba(79, 227, 209, 0.16);
+}
+
+.otpInput[aria-invalid="true"] {
+  border-color: rgba(255, 93, 122, 0.7);
+}
+
+.otpInput:disabled {
+  opacity: 0.6;
+}
+
+.otpActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+}
+
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+
+.ghost:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.ghost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .denied {
   margin: 0 0 20px;
   padding: 12px 14px;

@@ -23,6 +23,7 @@ const REASON_LABELS = {
   state_mismatch: "Failed CSRF check",
   state_missing: "Expired attempt",
   verification_failed: "Invalid Google token",
+  email_delivery_failed: "Verification email failed",
 };
 
 /**
