@@ -137,10 +137,14 @@ export async function activateSignIn({ userId, subject, name }) {
 
   const row = updated.rows[0];
 
-  // Keep the audit key stable: if the row was created before its subject was
-  // known, adopt the subject-derived id now and carry any existing usage over.
+  // Keep the audit key stable. A row created before its subject was known holds
+  // an invite-derived placeholder, so it adopts the subject-derived id on the
+  // first activation and carries its usage over. That upgrade is deliberately
+  // limited to the first activation: for an already-active account the stored id
+  // is the one its audit history is keyed by, so it must never be rewritten
+  // (for example after an AUTH_END_USER_KEY rotation).
   const canonical = endUserIdForSubject(subject);
-  if (row.end_user !== canonical) {
+  if (wasInvited && row.end_user !== canonical) {
     const taken = await query(
       `SELECT 1 FROM ai_registry.users WHERE end_user = $1`,
       [canonical],
